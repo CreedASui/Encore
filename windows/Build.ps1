@@ -22,7 +22,7 @@ $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 if (!$vs) {throw 'Visual C++ x64 tools required'}
 Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
 Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
-$common=@('/nologo','/O2','/MT','/std:c++17','/EHsc','/utf-8','/DUNICODE','/D_UNICODE','/D_WIN32_WINNT=0x0A00','/D_CRT_SECURE_NO_WARNINGS','/guard:cf',"/I$libs\include")
+$common=@('/nologo','/O2','/MT','/std:c++20','/Zc:char8_t-','/EHsc','/utf-8','/DUNICODE','/D_UNICODE','/D_WIN32_WINNT=0x0A00','/D_CRT_SECURE_NO_WARNINGS','/guard:cf',"/I$libs\include")
 foreach ($unit in @('test','test_session','test_title')) {
     & cl.exe @common "$unit.cpp" "/Fe:$unit.exe"
     if ($LASTEXITCODE -ne 0) {throw "Test build failed $unit"}
