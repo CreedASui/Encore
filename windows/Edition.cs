@@ -54,8 +54,14 @@ internal static partial class Edition {
         Edit(b,"color:cand.hold?hues[l]:cand.ace?'#ffe6a4':'#b4eae6'","color:hues[l]",false);
         Edit(b,"n.feral?'#ffd987':col","col",false);
         // Preserve bright highlights, gold framing, song-specific stage lighting and grade symbols.
+        // The 3D cello has four strings. In five-fret mode a yellow attack
+        // excites both middle strings, while blue and orange move right.
         var prefix=text.Substring(0,at).Replace("const laneColors=[0x62ffe9,0xffca6b,0xff88b9,0xabaaff].map(color);",
-            "const laneColors=[0x24e584,0xff4c60,0xffd74c,0x3698ff,0xff8b32].map(color);");
+            "const fretTints=[0x24e584,0xff4c60,0xffd74c,0x3698ff,0xff8b32].map(color),laneColors=fretTints.slice(0,4);")
+            .Replace("const primary=h.lanes[s.five&&i>=2?i+1:i];",
+            "const primary=h.lanes[s.five&&i>=2?i+1:i];laneColors[i]=fretTints[center&&(!primary||center.age<primary.age)?2:s.five&&i>=2?i+1:i];")
+            .Replace("const h=s.impact?.lanes[i];",
+            "const directHit=s.impact?.lanes[s.five&&i>=2?i+1:i],sharedHit=s.five&&(i===1||i===2)?s.impact?.lanes[2]:null;const h=sharedHit&&(!directHit||sharedHit.age<directHit.age)?sharedHit:directHit;");
         Integrate(b);
         writer.Write(prefix);
         Extend(writer);

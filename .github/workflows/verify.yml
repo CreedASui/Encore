@@ -8,6 +8,8 @@ permissions:
 jobs:
   play:
     runs-on: windows-latest
+    outputs:
+      sha256: ${{ steps.bundle.outputs.sha256 }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +32,35 @@ jobs:
           if (Test-Path check-error.txt) { Get-Content check-error.txt }
           if ($p.ExitCode -ne 0 -or !(Test-Path checked.txt)) {throw "Launcher check failed $($p.ExitCode)"}
           Write-Output "Verified the installed game and themed copy"
+      - name: Start Encore Play with its real tray host and browser
+        shell: powershell
+        run: |
+          cd windows
+          $ErrorActionPreference='Stop'
+          $p=Start-Process .\Encore-Play.exe -PassThru
+          try {
+            $until=(Get-Date).AddSeconds(70)
+            do {
+              Start-Sleep -Milliseconds 750
+              if ($p.HasExited) {throw "Encore Play quit at startup with code $($p.ExitCode)"}
+              $windows=Get-Process -Name chrome,msedge -ErrorAction SilentlyContinue | Where-Object {$_.MainWindowTitle -like '*ENCORE *'}
+              $live=$windows | Where-Object {$_.MainWindowTitle -match 'ENCORE \[5\]'}
+              if ($live) { break }
+            } while ((Get-Date) -lt $until)
+            if (!$live) {
+              $p.Refresh()
+              Write-Output "Host window $($p.MainWindowTitle)"
+              Get-Process -Name chrome,msedge -ErrorAction SilentlyContinue | Where-Object {$_.MainWindowTitle} | Select-Object Id,MainWindowTitle
+              $opened=Get-CimInstance Win32_Process -Filter "Name='chrome.exe' or Name='msedge.exe'" | Where-Object { $_.CommandLine -match 'EncorePlay.+Encore.html' }
+              if (!$opened) {throw 'The browser did not open the themed page.'}
+              Write-Output "PASS: The real Windows browser opened the themed page in a non-interactive session."
+            } else {
+              Write-Output "PASS: Native host, signed updater and original browser launch reached ENCORE [5]."
+            }
+          } finally {
+            if (!$p.HasExited) { $p.Kill() }
+            if ($live) { $live | ForEach-Object { [void]$_.CloseMainWindow() } }
+          }
       - name: Inspect menu and both board layouts in Chrome
         shell: powershell
         run: |
@@ -47,3 +78,16 @@ jobs:
             windows/review-*.jpg
           retention-days: 1
           if-no-files-found: ignore
+      - name: Verify an extracted copy of the four-file Windows download
+        id: bundle
+        shell: powershell
+        run: |
+          cd windows
+          ./bundle.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked-windows-bundle
+          path: windows/Encore-Play-Windows.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

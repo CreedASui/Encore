@@ -1,0 +1,70 @@
+ENCORE PLAY     /     A MIDNIGHT CONCERTO
+Windows x64     /     Xbox RIFFMASTER edition     /     1.0
+
+1. Extract the entire ZIP into a folder you can write to.
+2. Connect the Xbox RIFFMASTER receiver, turn on your guitar and close any
+   older EncoreRiff helper or other controller mapper.
+3. Open Encore-Play.exe. Keep Encore.exe and Encore.Input.dll beside it.
+   The launcher starts the game and handles the guitar for you.
+
+IN THE HALL
+
+Use the strum bar without pressing a fret to move through the set list.
+View begins the performance. Menu pauses and resumes. You can also use
+the arrow keys, Enter and Esc. Choose Prelude to learn the part, Concert
+for accents and chords, or Virtuoso for the fastest runs.
+
+XIV    The Black Meridian      A sea voyage from sunset into a storm
+XV     Voltage Cathedral       Electric strings in a cathedral of machines
+XVI    Aurora in Glass         An ice palace with a live string ensemble
+
+These three original pieces each run for 1 minute and 48 seconds. The
+original 13 pieces keep their stage and soloist with new animated scenery.
+Hit the stars to light up the stage and send a pulse along the strings.
+Lighting and motion change with the music. Options lets you reduce flashes
+and motion or calibrate the display and sound for your setup.
+
+ON THE GUITAR
+
+Use Encore's default keyboard bindings. In strum mode, fret the color first
+and strum when the note reaches the outline. Hold all the connected colors
+for chords. Keep the fret pressed through the end of each long tail, then
+release. You can strum a repeated note with its fret still down.
+
+             GREEN      RED      YELLOW      BLUE      ORANGE
+5 lanes        D         F        Space        J          K
+4 lanes        D         F          J          K         off
+
+Choose four or five lanes in Options. The launcher follows automatically.
+Both fret rows work. Whammy and tilt have no bindings. Use the E icon by
+the Windows clock to switch between Strum and Tap frets. The icon may
+be hidden under the small arrow. In Tap mode, press the fret on the beat.
+
+IF THE GUITAR DOESN'T RESPOND
+
+Click the game and release all frets once. Check the tray icon's device
+status. Keep the game and launcher at the same permission level. This
+edition uses Windows GameInput. If it is unavailable, keyboard and other
+built-in controls remain available. If your browser uses an unexpected
+window title, focus the game and press Ctrl + Shift + F8. Confirm only
+the actual game window. Pressing frets can send keys to a same-title
+window or the address bar. Keep the play area focused.
+
+UPDATES AND FILES
+
+Requires 64-bit Windows with .NET Framework 4.8 and Chrome or Edge.
+Both launchers are unsigned. The bundled Encore.exe is the unchanged
+v2026.12.31.3 release. Its updater checks for signed game content at
+launch and can open locally when offline. Encore Play creates a separate
+playable copy in %LOCALAPPDATA%\EncorePlay\Stage. It does not overwrite
+the original. A future incompatible board can fall back to the base game.
+Updates to the controller, new songs and effects require a new Play ZIP.
+
+Browser scores and settings may be separate from the original game.
+Tray settings are stored under HKCU\Software\EncorePlay. The controller
+exits after you close the game window. Closing just the tab can leave it
+waiting for up to three minutes. Exit from its tray icon at any time.
+You can also launch Encore.exe directly to open the base game.
+
+Game and downloads    https://github.com/CreedASui/Encore
+Source and tests      https://github.com/CreedASui/Encore/tree/encore-play/windows

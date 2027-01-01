@@ -97,6 +97,13 @@ const concert = (()=>{
     if(!n.feral)return;
     hits++;window.EncoreBoardFX.hit(n.l,t,cfg.choice);
   }
+  function tempo(s){
+    if(s.theme<13)return Math.round(lerp(song.opening,song.bpm,s.rise));
+    // Average two bars of the actual recorded pulse. Recalculate on the downbeat
+    // to keep the readout stable through rubato and half-time passages.
+    const from=clamp(4*Math.floor(s.beat/4)-4,0,events.length-9);
+    return Math.round(480/(events[from+8]-events[from]));
+  }
   function result(){return specials?' &nbsp; · &nbsp; ✧ '+hits+'/'+specials+' stars':''}
   function syncMenu(){
     const prompt=document.querySelector('.padOffer');
@@ -105,5 +112,5 @@ const concert = (()=>{
       entrance=true;
     }
   }
-  return {add,describe,scene,geo,backing,intro,warm,reset,collect,result,syncMenu};
+  return {add,describe,scene,geo,backing,intro,warm,reset,collect,result,syncMenu,tempo};
 })();

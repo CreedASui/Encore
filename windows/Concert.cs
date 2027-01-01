@@ -33,6 +33,10 @@ internal static partial class Edition {
         Edit(b,"'#88f5da'];","'#88f5da','#75ebfb','#ff9165','#b9bdff'];",true);
         Edit(b,"choice:12,records:{}","choice:13,records:{}",true);
         Edit(b,"'BracketLeft'].indexOf(e.code)","'BracketLeft','BracketRight','Backslash','Semicolon'].indexOf(e.code)",true);
+        // The same receiver can appear as a browser gamepad and a GameInput device.
+        Edit(b,"p&&p.connected&&p.mapping==='standard'&&p.buttons.length>=16",
+          "p&&p.connected&&!/riffmaster|0e6f.*0248/i.test(p.id||'')&&p.mapping==='standard'&&p.buttons.length>=16",true);
+        Edit(b,"Math.round(lerp(song.opening,song.bpm,s.rise))","concert.tempo(s)",true);
         Edit(b,"'The Escapement','The Thirteenth Hour']\n].map(([coat",
           "'The Escapement','The Thirteenth Hour'],\n"+
           "[0x142b3e,0x671b28,0xffd179,0x28cbcf,0x6dfaf9,0x5b251c,'Full Sail','Storm on the Meridian'],\n"+
@@ -44,7 +48,7 @@ internal static partial class Edition {
           "['voltage',6,'OVERDRIVE',0xff732e,'Rising Pressure','The Dynamo'],\n"+
           "['glass',8,'AURORA',0x8eedff,'The Frozen Waltz','The Northern Lights']\n].map(([set",true);
         Edit(b,"setupWheel();showChoices();","setupWheel();showChoices();concert.syncMenu();",true);
-        Edit(b,"Tap stars like regular notes.","Strike a star to change the scenery and send light up the strings. Use the strum bar with your frets on a guitar.",true);
+        Edit(b,"Tap stars like regular notes.","Strike a star to change the scenery and send light up the strings. On RIFFMASTER, fret first and strum on the beat.",true);
         Edit(b,"const ledger=sustainAwards[cfg.choice];","const ledger=sustainAwards[cfg.choice]||{};",true);
         Edit(b,"frenzy.mark();total=","frenzy.mark();concert.reset();total=",true);
         Edit(b,"frenzy.hit(n,t);n.done=1;","frenzy.hit(n,t);concert.collect(n,t);n.done=1;",true);
