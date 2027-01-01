@@ -1,0 +1,48 @@
+name: Encore standalone Windows build
+on:
+  push:
+    branches: [standalone]
+    paths: ['windows/**','.github/workflows/check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Get the original content from the pinned game release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2026.12.31.3 -R "$env:GITHUB_REPOSITORY" -p Encore.html.gz
+          if ($LASTEXITCODE -ne 0) {throw 'Content unavailable'}
+          Move-Item Encore.html.gz Base.html.gz
+      - name: Build the single native executable
+        run: ./Build.ps1
+      - name: Verify whole-game replacement and rejection of broken updates
+        run: ./test-upgrade.ps1
+      - name: Seal the executable before running browser tests
+        run: |
+          $sha=(Get-FileHash Encore.exe).Hash.ToLowerInvariant()
+          "GAME_HASH=$sha" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "PASS: Encore.exe SHA-256 $sha"
+      - name: Check one-file startup, offline repair, music, controller and scenes
+        run: |
+          npm install --no-fund --no-audit --ignore-scripts --no-save playwright@1.56.1
+          ./test-single.ps1
+          if ((Get-FileHash Encore.exe).Hash -ne $env:GAME_HASH) {throw 'Binary changed'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Encore-Windows
+          path: windows/Encore.exe
+          retention-days: 5
+          compression-level: 0
+          if-no-files-found: error
