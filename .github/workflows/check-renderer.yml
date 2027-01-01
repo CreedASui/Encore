@@ -18,12 +18,16 @@ jobs:
           gh release download v2026.12.31.3 -R "$env:GITHUB_REPOSITORY" -p Encore.exe
           if ((Get-FileHash Encore.exe).Hash -ne 'fde940d0a6b437edc5d84ee6133143f7fc947392ac27ccc7b1df86ac8e1bade4') { throw 'wrong release' }
           $a=[System.Reflection.Assembly]::ReflectionOnlyLoadFrom((Resolve-Path Encore.exe).Path)
+          foreach ($ref in $a.GetReferencedAssemblies()){ [void][Reflection.Assembly]::ReflectionOnlyLoad($ref.FullName) }
           $a.GetManifestResourceNames()
           $a.EntryPoint.DeclaringType.FullName
           foreach ($type in $a.GetTypes()) {
             $type.FullName
+            $flags=[System.Reflection.BindingFlags]'DeclaredOnly,NonPublic,Public,Static,Instance'
+            foreach($c in $type.GetConstructors($flags)){$c.ToString();$c.GetParameters().Name}
+            foreach($f in $type.GetFields($flags)){$f.ToString()}
             foreach($m in $type.GetMethods([System.Reflection.BindingFlags]'DeclaredOnly,NonPublic,Public,Static,Instance')) {
-              $m.ToString()
+              $m.ToString(); if($type.Name -eq 'Launcher'){$m.GetParameters().Name}
             }
           }
       - name: Read the relevant renderer functions
@@ -32,6 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download v2026.12.31.3 -R "$GITHUB_REPOSITORY" -p Encore.html.gz
+          strings -e l Encore.exe | head -n 140 | cut -c 1-105 | grep -vE '(Key|RSA|[A-Za-z0-9+/]{40})' || true
           python - <<'PY'
           import gzip,re,pathlib
           html=gzip.open('Encore.html.gz','rt',encoding='utf-8-sig').read()
