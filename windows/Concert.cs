@@ -37,6 +37,13 @@ internal static partial class Edition {
         Edit(b,"p&&p.connected&&p.mapping==='standard'&&p.buttons.length>=16",
           "p&&p.connected&&!/riffmaster|0e6f.*0248/i.test(p.id||'')&&p.mapping==='standard'&&p.buttons.length>=16",true);
         Edit(b,"Math.round(lerp(song.opening,song.bpm,s.rise))","concert.tempo(s)",true);
+        Edit(b,"function keyUp(l,stamp){","function keyUp(l,stamp,releaseAt){",true);
+        Edit(b,"const t=clock(stamp);\n if(t>=n.t+n.hold-","const t=releaseAt??clock(stamp);\n if(t>=n.t+n.hold-",true);
+        Edit(b,"if(!e.repeat)keyDown(index,e.timeStamp)","if(!e.repeat)concert.press(index,e.timeStamp)",true);
+        Edit(b,"if(i>=0)keyUp(i,e.timeStamp)","if(i>=0)concert.release(i,e.timeStamp)",true);
+        Edit(b,"function advance(t){","function advance(t){\n concert.flush(t);",true);
+        Edit(b,"pausedAt=stopFrame=clock();","concert.flush(clock(),true);pausedAt=stopFrame=clock();",true);
+        Edit(b,"function resetInput(){","function resetInput(){concert.clear();",true);
         Edit(b,"'The Escapement','The Thirteenth Hour']\n].map(([coat",
           "'The Escapement','The Thirteenth Hour'],\n"+
           "[0x142b3e,0x671b28,0xffd179,0x28cbcf,0x6dfaf9,0x5b251c,'Full Sail','Storm on the Meridian'],\n"+
@@ -57,6 +64,7 @@ internal static partial class Edition {
         Edit(b,"song=album[idx];$('readyTitle')","song=album[idx];concert.intro(idx);$('readyTitle')",true);
         Edit(b,"await window.tuneStage?.(c,idx,p=>","await concert.warm(idx);if(idx<13)await window.tuneStage?.(c,idx,p=>",true);
         Edit(b,"const decoded=await decode(accompaniments[idx]);","const decoded=idx>=13?concert.backing(buffers[idx]):await decode(accompaniments[idx]);",true);
+        Edit(b,"buffers[idx]=await decode(song.music);","buffers[idx]=await decode(song.music);if(idx>=13)concert.master(idx,buffers[idx]);",true);
         Edit(b,".39,.16,.8,.83][cfg.choice]",".39,.16,.8,.83,.75,.91,.38][cfg.choice]",true);
         Edit(b,"if(!window.hasConcertRoom||!window.hasConcertRoom())drawHall(c,s);drawSolo(c,s);c.restore();","concert.scene(c,s);c.restore();",true);
         Edit(b,"const tile=window.boardInlay?.(id);","const tile=window.EncoreBoardFX.tile(id)||window.boardInlay?.(id);",true);

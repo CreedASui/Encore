@@ -85,8 +85,15 @@ async function run() {
         paused:!document.getElementById('pause').hidden, title:document.querySelector('#readyTitle').textContent,
         error:document.querySelector('#modal').hidden?null:document.querySelector('#sheet').innerText}));
       console.log('Startup',st);
-      assert.equal(st.error,null);assert(st.paused);
+      assert.equal(st.error,null);assert(st.paused);assert.equal(st.state,'playing');
+      const sync=await page.evaluate(()=>({
+        track:buffers[cfg.choice].duration,duration:trackEnd,
+        musicClock:clock(),audio:ac.state,isPlaying:source.buffer===buffers[cfg.choice]
+      }));
+      assert(Math.abs(sync.duration-sync.track)<.025);
+      assert.equal(sync.audio,'running');assert(sync.isPlaying);
       await page.waitForTimeout(3400);
+      assert((await page.evaluate(()=>clock()))>sync.musicClock+2.5,'Audio clock did not advance');
       assert.deepEqual(exceptions,[]);
       await page.screenshot({path:'scene-'+index+'.png',timeout:40000});
       await page.keyboard.press('Escape');

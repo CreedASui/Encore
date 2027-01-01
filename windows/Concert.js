@@ -71,6 +71,17 @@ const concert = (()=>{
     }finally{c.restore()}
     await new Promise(r=>setTimeout(r,0))
   }
+  // Apply a constant gain to the quiet orchestral recording and a short
+  // end taper to all three pieces. No resampling, look-ahead or time shift.
+  function master(idx,mix){
+    const gain=idx===15?Math.pow(10,8/20):1;
+    const tail=Math.round(mix.sampleRate*.52);
+    for(let ch=0;ch<mix.numberOfChannels;ch++){
+      const data=mix.getChannelData(ch);
+      if(gain!==1)for(let i=0;i<data.length;i++)data[i]*=gain;
+      for(let i=0;i<tail;i++)data[data.length-1-i]*=.5-.5*Math.cos(Math.PI*i/tail);
+    }
+  }
   function backing(mix){
     // Keep the full recording sample-aligned. On a miss the new pieces retain
     // a quiet, low-passed version of the same mix until the next attack.
@@ -104,6 +115,42 @@ const concert = (()=>{
     const from=clamp(4*Math.floor(s.beat/4)-4,0,events.length-9);
     return Math.round(480/(events[from+8]-events[from]));
   }
+  // Windows re-articulates a chord by sending up/down for the complete
+  // fret mask. A still-depressed sustain may be part of that chord. Only
+  // coalesce the brief pair for an early release on a latched fret. Keep
+  // the original audio timestamp when judging a real release.
+  const pending=new Map();
+  function flush(now,force=false){
+    for(const [l,q] of pending){
+      if(force||now-q.at>=.014){
+        pending.delete(l);
+        if(latched.get(l)===q.note)keyUp(l,q.stamp,q.at);
+      }
+    }
+  }
+  function release(l,stamp){
+    const n=latched.get(l);
+    if(state==='playing'&&n&&held[l]){
+      const at=clock(stamp);
+      if(at<n.t+n.hold-.001){
+        if(!pending.has(l))pending.set(l,{at,stamp,note:n});
+        return;
+      }
+    }
+    pending.delete(l);keyUp(l,stamp)
+  }
+  function press(l,stamp){
+    const q=pending.get(l);
+    if(q){
+      const now=clock(stamp);pending.delete(l);
+      if(q.note===latched.get(l)){
+        if(now-q.at<.014)return;
+        keyUp(l,q.stamp,q.at)
+      }
+    }
+    keyDown(l,stamp)
+  }
+  function clear(){pending.clear()}
   function result(){return specials?' &nbsp; · &nbsp; ✧ '+hits+'/'+specials+' stars':''}
   function syncMenu(){
     const prompt=document.querySelector('.padOffer');
@@ -112,5 +159,5 @@ const concert = (()=>{
       entrance=true;
     }
   }
-  return {add,describe,scene,geo,backing,intro,warm,reset,collect,result,syncMenu,tempo};
+  return {add,describe,scene,geo,master,backing,intro,warm,reset,collect,result,syncMenu,tempo,press,release,flush,clear};
 })();
