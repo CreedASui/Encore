@@ -95,6 +95,8 @@ async function run() {
 
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
     assert.deepEqual(exceptions, [], 'JavaScript errors after layout change');
+    await require('./test-live.cjs')(page);
+    assert.deepEqual(exceptions,[],'Stage exceptions');
   } catch (error) {
     if (page && !page.isClosed()) {
       await page.evaluate(() => ({
