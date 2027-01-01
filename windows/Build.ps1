@@ -14,7 +14,7 @@ $env:VCPKG_DISABLE_METRICS='1'
 if (!$env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT=Split-Path (Get-Command vcpkg.exe).Source }
 $root=$env:VCPKG_INSTALLATION_ROOT
 $libs=Join-Path $root 'installed\x64-windows-static'
-if (!(Test-Path "$libs\lib\zlib.lib")) {
+if (!(Test-Path "$libs\include\zlib.h")) {
     & "$root\vcpkg.exe" install zlib:x64-windows-static --disable-metrics
     if ($LASTEXITCODE -ne 0) {throw 'zlib setup failed'}
 }
@@ -33,7 +33,10 @@ foreach ($unit in @('test','test_session','test_title')) {
 if ($LASTEXITCODE -ne 0) {throw 'Resources failed'}
 & cl.exe @common /c Play.cpp Main.cpp Update.cpp
 if ($LASTEXITCODE -ne 0) {throw 'Game compilation failed'}
-$linkArgs=@('Play.obj','Update.obj','Encore.res',"$libs\lib\zlib.lib",'windowsapp.lib','ole32.lib','shell32.lib','user32.lib','advapi32.lib','gdi32.lib','bcrypt.lib','winhttp.lib','shlwapi.lib','version.lib','/nologo','/SUBSYSTEM:WINDOWS','/DYNAMICBASE','/NXCOMPAT','/guard:cf','/HIGHENTROPYVA','/OPT:REF','/OPT:ICF','/INCREMENTAL:NO')
+$zlib=@(Get-ChildItem "$libs\lib" -File -Filter '*.lib' | Where-Object {$_.Name -match '^z(lib)?.*\.lib$'})
+if ($zlib.Count -ne 1) { Get-ChildItem "$libs\lib";throw 'Cannot resolve static zlib library' }
+Write-Output "Linking $($zlib[0].FullName)"
+$linkArgs=@('Play.obj','Update.obj','Encore.res',$zlib[0].FullName,'windowsapp.lib','ole32.lib','shell32.lib','user32.lib','advapi32.lib','gdi32.lib','bcrypt.lib','winhttp.lib','shlwapi.lib','version.lib','/nologo','/SUBSYSTEM:WINDOWS','/DYNAMICBASE','/NXCOMPAT','/guard:cf','/HIGHENTROPYVA','/OPT:REF','/OPT:ICF','/INCREMENTAL:NO')
 & link.exe Main.obj @linkArgs /OUT:Encore.exe
 if ($LASTEXITCODE -ne 0) {throw 'Game link failed'}
 & dumpbin.exe /dependents Encore.exe
