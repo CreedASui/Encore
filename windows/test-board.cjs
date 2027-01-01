@@ -30,6 +30,7 @@ async function run() {
     page = await browser.newPage({ viewport: { width: 1600, height: 900 }, serviceWorkers: 'block' });
     page.setDefaultTimeout(25000);
     await page.route(/^https?:\/\//, route => route.abort());
+    page.on('console', m=>{if(m.type()==='error')console.log('Console',m.text().slice(0,320))});
     page.on('pageerror', e => {
       exceptions.push(e.message.slice(0, 400));
       console.error('Page error:', exceptions.at(-1));
@@ -73,6 +74,25 @@ async function run() {
     }
     await switchLanes(4);
     await switchLanes(5);
+    console.log('Playable catalog',await page.locator('.take').count());
+    assert.equal(await page.locator('.take').count(),16);
+    for (let index of [13,14,15]) {
+      await page.evaluate(i=>document.querySelectorAll('#dots button')[i].click(),index);
+      await page.waitForTimeout(500);
+      await page.locator('#start').click();
+      await page.waitForFunction(()=>document.getElementById('tuning').hidden,{},{timeout:120000});
+      const st=await page.evaluate(()=>({state:typeof state==='string'?state:'unknown',
+        paused:!document.getElementById('pause').hidden, title:document.querySelector('#readyTitle').textContent,
+        error:document.querySelector('#modal').hidden?null:document.querySelector('#sheet').innerText}));
+      console.log('Startup',st);
+      assert.equal(st.error,null);assert(st.paused);
+      await page.waitForTimeout(3400);
+      assert.deepEqual(exceptions,[]);
+      await page.screenshot({path:'scene-'+index+'.png',timeout:40000});
+      await page.keyboard.press('Escape');
+      await page.locator('#modal').getByRole('button',{name:/^Menu$/i}).click();
+    }
+
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
     assert.deepEqual(exceptions, [], 'JavaScript errors after layout change');
   } catch (error) {

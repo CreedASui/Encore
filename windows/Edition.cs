@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-internal static class Edition {
+internal static partial class Edition {
     // Restrict native dependencies to the installed launcher directory and Windows.
     [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet=CharSet.Unicode)]
     private delegate int OpenDelegate([MarshalAs(UnmanagedType.LPWStr)] string path);
@@ -36,15 +36,15 @@ internal static class Edition {
             var snapshot=board.ToString();
             int at=snapshot.IndexOf(from,StringComparison.Ordinal);
             if(at<0 || snapshot.IndexOf(from,at+from.Length,StringComparison.Ordinal)>=0)
-                throw new NotSupportedException("Unsupported board layout.");
+                throw new NotSupportedException(checking?"Unsupported marker: "+from:"This updated board needs a newer version of Encore Play.");
         }
         board.Replace(from,to);
     }
-    static string Theme(string text) {
+    static void Theme(string text, TextWriter writer) {
         // The data and Three.js sections are large. Isolate the short game logic tail.
         int at=text.LastIndexOf("const hues=['#56e5da'",StringComparison.Ordinal);
         if(at<0)throw new NotSupportedException("Palette unavailable.");
-        var b=new StringBuilder(text.Substring(at));
+        var b=new StringBuilder(text.Substring(at).Replace("\r\n","\n"));
         Edit(b,"const hues=['#56e5da','#ffbd5a','#fe8cb1','#a99aff']",
             "const hues=['#24e584','#ff4c60','#ffd74c','#3698ff']",true);
         Edit(b,"hues.splice(0,hues.length,'#56e5da','#ffbd5a',...(cfg.five?['#75c5ff']:[]),'#fe8cb1','#a99aff');",
@@ -56,7 +56,10 @@ internal static class Edition {
         // Preserve bright highlights, gold framing, song-specific stage lighting and grade symbols.
         var prefix=text.Substring(0,at).Replace("const laneColors=[0x62ffe9,0xffca6b,0xff88b9,0xabaaff].map(color);",
             "const laneColors=[0x24e584,0xff4c60,0xffd74c,0x3698ff,0xff8b32].map(color);");
-        return prefix+b.ToString();
+        Integrate(b);
+        writer.Write(prefix);
+        Extend(writer);
+        writer.Write(b.ToString());
     }
 
     static string Build(string path, bool openBrowser) {
@@ -80,9 +83,9 @@ internal static class Edition {
             var target=Path.Combine(folder,"Encore.html");
             var tmp=Path.Combine(folder,Guid.NewGuid().ToString("N")+".tmp");
             try {
-                var content=Theme(File.ReadAllText(original,utf8));
+                var content=File.ReadAllText(original,utf8);
                 using(var stream=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
-                using(var writer=new StreamWriter(stream,utf8))writer.Write(content);
+                using(var writer=new StreamWriter(stream,utf8))Theme(content,writer);
                 if(File.Exists(target))File.Replace(tmp,target,null);
                 else File.Move(tmp,target);
             }finally{if(File.Exists(tmp))File.Delete(tmp);}
