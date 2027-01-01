@@ -1,0 +1,37 @@
+name: Check Encore board renderer
+on:
+  push:
+    branches: [encore-play]
+    paths: ['.github/workflows/check-renderer.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect rendering code in the current game release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2026.12.31.3 -R "$GITHUB_REPOSITORY" -p Encore.html.gz
+          echo 'b1ba8e5a0deafd73dcc6f9e650c2640d7b7d330724c5a0830fe4fcdcb38cd53f  Encore.html.gz' | sha256sum -c -
+          python3 - <<'PY'
+          import gzip, re, pathlib
+          html=gzip.open('Encore.html.gz','rt',encoding='utf-8-sig').read()
+          # Keep only small text segments of browser code for review, omitting media.
+          html=re.sub(r'[A-Za-z0-9+/=_-]{300,}', 'REMOVED', html)
+          parts=[]
+          for tag,code in re.findall(r'<(script|style)\b[^>]*>([\s\S]*?)</\1>',html,re.I):
+              if len(code)>1500000: continue
+              for line in code.splitlines():
+                  if len(line)<4000 and re.search(r'color|colo[u]?rs|lane|palette|glow|note|hitfx|particle|fret|sustain|function (draw|render)|#[a-f0-9]{6}',line,re.I):
+                      parts.append(line)
+          pathlib.Path('board.txt').write_text('\n'.join(parts)[:400000])
+          print('Board source lines:',len(parts))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: board
+          path: board.txt
+          retention-days: 1
