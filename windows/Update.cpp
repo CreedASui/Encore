@@ -146,8 +146,12 @@ static void verifyPublication(Release const& r,JsonObject const& record){
     auto commit=record.GetNamedObject(L"commit");
     auto verified=commit.GetNamedObject(L"verification");
     require(verified.GetNamedBoolean(L"verified")&&verified.GetNamedString(L"reason")==L"valid");
-    auto bot=record.GetNamedObject(L"committer");
+    // GitHub records Actions as the author and its own signing identity as
+    // committer for the Git Data API. Require both accounts on this record.
+    auto bot=record.GetNamedObject(L"author");
     require(bot.GetNamedNumber(L"id")==41898282&&bot.GetNamedString(L"login")==L"github-actions[bot]");
+    auto signer=record.GetNamedObject(L"committer");
+    require(signer.GetNamedNumber(L"id")==19864447&&signer.GetNamedString(L"login")==L"web-flow");
     const wstring expected=L"Encore Windows x64 "+tagFor(r.version)+L" "+to_wstring(r.bytes)+L" sha256:"+r.sha;
     require(wstring(commit.GetNamedString(L"message"))==expected);
 }

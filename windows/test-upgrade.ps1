@@ -8,7 +8,7 @@ $bytes=(Get-Item Encore.exe).Length
 $sha=(Get-FileHash Encore.exe).Hash.ToLowerInvariant()
 $tag='v'+(Get-Item Encore.exe).VersionInfo.FileVersion
 $feed=@{tag_name=$tag;prerelease=$false;draft=$false;assets=@(@{name='Encore.exe';size=$bytes;digest="sha256:$sha";state='uploaded';browser_download_url="https://github.com/CreedASui/Encore/releases/download/$tag/Encore.exe"})}
-$proof=@{commit=@{message="Encore Windows x64 $tag $bytes sha256:$sha";verification=@{verified=$true;reason='valid'}};committer=@{login='github-actions[bot]';id=41898282}}
+$proof=@{commit=@{message="Encore Windows x64 $tag $bytes sha256:$sha";verification=@{verified=$true;reason='valid'}};author=@{login='github-actions[bot]';id=41898282};committer=@{login='web-flow';id=19864447}}
 $testHash=(Get-FileHash UpgradeTest.exe).Hash
 function Write-Feeds {
     $feed | ConvertTo-Json -Depth 8 -Compress | Set-Content (Join-Path $dir 'feed.json') -Encoding utf8NoBOM
@@ -28,6 +28,13 @@ try{
     $proof.commit.verification.verified=$false
     Run-Test 3
     $proof.commit.verification.verified=$true
+    $proof.author.id=0
+    Run-Test 3
+    $proof.author.id=41898282
+    $proof.committer.id=0
+    Run-Test 3
+    $proof.committer.id=19864447
+    'PASS: Rejected mismatched release author and committer independently'
     $feed.tag_name='v2026.12.31.01'
     $feed.assets[0].browser_download_url="https://github.com/CreedASui/Encore/releases/download/v2026.12.31.01/Encore.exe"
     Run-Test 3
