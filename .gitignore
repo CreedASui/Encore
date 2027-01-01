@@ -1,0 +1,16 @@
+/windows/*.exe
+/windows/*.obj
+/windows/*.res
+/windows/*.pdb
+/windows/*.lib
+/windows/*.exp
+/windows/*.html.gz
+/windows/GameInput.h
+/windows/StageDigest.h
+/windows/checked.txt
+/windows/menu.png
+/windows/review-*.jpg
+/windows/scene-*.png
+/windows/node_modules/
+/windows/package-lock.json
+/windows/__pycache__/

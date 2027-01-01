@@ -1,0 +1,135 @@
+name: Release verified Encore for Windows
+on:
+  push:
+    branches: [standalone]
+    paths: ['.github/workflows/release.yml']
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Successful Windows build run ID
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: encore-windows-release
+  cancel-in-progress: false
+env:
+  TEST_RUN: ${{ inputs.run || '53171180447' }}
+  GH_REPO: CreedASui/Encore
+jobs:
+  release:
+    if: github.repository == 'CreedASui/Encore' && (github.ref == 'refs/heads/standalone' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
+      digest: ${{ steps.publish.outputs.digest }}
+    steps:
+      - name: Check source revision and build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TEST_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$TEST_RUN" > run.json
+          jq -e '.conclusion=="success" and (.head_branch=="standalone" or .head_branch=="main") and .head_repository.full_name=="CreedASui/Encore" and .path==".github/workflows/check.yml" and (.event=="push" or .event=="workflow_dispatch")' run.json >/dev/null
+          src="$(jq -r .head_sha run.json)"
+          [[ "$src" =~ ^[0-9a-f]{40}$ ]]
+          gh api "repos/$GH_REPO/git/trees/$src?recursive=1" > built.json
+          gh api "repos/$GH_REPO/git/trees/$GITHUB_SHA?recursive=1" > approved.json
+          for t in built approved; do
+            jq -e '.truncated==false' "$t.json" >/dev/null
+            jq -r '.tree[]|select(.path=="windows" or .path==".github/workflows/check.yml")|[.path,.sha]|@tsv' "$t.json" > "$t.txt"
+          done
+          test "$(wc -l < built.txt)" = 2
+          diff built.txt approved.txt
+          gh api "repos/$GH_REPO/contents/windows/Version.h?ref=$src" --jq '.content' | base64 -d > Version.h
+          label="$(sed -nE 's/^#define ENCORE_DISPLAY "([0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]{2})".*/v\1/p' Version.h)"
+          [[ "$label" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]{2}$ ]]
+          latest="$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)"
+          if [[ "$latest" != 'v2026.12.31.3' ]]; then [[ "$label" > "$latest" ]]; fi
+          echo "SOURCE=$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "TAG=$label" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.TEST_RUN }}
+          name: Encore-Windows
+          path: verified
+      - id: publish
+        name: Bind the release tag to the verified build and publish one game
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -f verified/Encore.exe
+          test "$(find verified -type f | wc -l)" = 1
+          hash="$(sha256sum verified/Encore.exe | cut -d ' ' -f 1)"
+          size="$(stat -c %s verified/Encore.exe)"
+          [[ "$size" -gt 70000000 && "$size" -lt 536870912 ]]
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            test "$hash" = '4adf7e70232841551788c11e5ef8e04039d1e5a419a067c3dfcd4760f6668047'
+          fi
+          message="Encore Windows x64 $TAG $size sha256:$hash"
+          tree="$(gh api "repos/$GH_REPO/git/commits/$SOURCE" --jq .tree.sha)"
+          jq -n --arg msg "$message" --arg tree "$tree" --arg parent "$SOURCE" '{message:$msg,tree:$tree,parents:[$parent]}' |
+            gh api "repos/$GH_REPO/git/commits" -X POST --input - > record.json
+          commit="$(jq -r .sha record.json)"
+          gh api "repos/$GH_REPO/commits/$commit" > proof.json
+          jq '{verification:.commit.verification.verified,reason:.commit.verification.reason,actor:.committer.login,sha:.sha}' proof.json
+          jq -e --arg msg "$message" '.commit.message==$msg and .commit.verification.verified==true and .commit.verification.reason=="valid" and .committer.login=="github-actions[bot]" and .committer.id==41898282' proof.json >/dev/null
+          gh api "repos/$GH_REPO/git/refs" -X POST -f ref="refs/tags/$TAG" -f sha="$commit" --silent
+          {
+            echo "**[Download Encore.exe](https://github.com/$GH_REPO/releases/download/$TAG/Encore.exe)** for 64-bit Windows."
+            echo
+            echo 'Save it to a folder you can write to and double-click it. Chrome or Edge opens the stage. This one file contains all 16 songs, the animated sets and the Xbox RIFFMASTER controls.'
+            echo
+            echo 'Moving from the older ZIP or original game? Close the old game and controller first. Switch to this download once. On startup, Encore checks for updates to the whole game and installs them automatically. Offline play is included.'
+            echo
+            echo 'The Windows executable has no Authenticode publisher certificate.'
+            echo
+            echo "SHA-256  $hash"
+            echo
+            echo "[Build and tests](https://github.com/$GH_REPO/actions/runs/$TEST_RUN)"
+          } > notes.md
+          gh release create "$TAG" --repo "$GH_REPO" verified/Encore.exe --verify-tag --title "Encore $TAG · Windows x64" --notes-file notes.md --latest
+          gh api "repos/$GH_REPO/releases/tags/$TAG" | jq -e --arg sha "sha256:$hash" '(.assets|length)==1 and .assets[0].name=="Encore.exe" and .assets[0].state=="uploaded" and .assets[0].digest==$sha'
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "digest=$hash" >> "$GITHUB_OUTPUT"
+  live:
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 7
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      DIGEST: ${{ needs.release.outputs.digest }}
+    steps:
+      - name: Check the public player download and live update channel
+        shell: pwsh
+        run: |
+          $ErrorActionPreference="Stop"
+          $url="https://github.com/$env:GH_REPO/releases/latest/download/Encore.exe"
+          for ($attempt=1; $attempt -le 5; $attempt++){
+            try {
+              Invoke-WebRequest -Uri $url -OutFile Encore.exe
+              if ((Get-FileHash Encore.exe).Hash -eq $env:DIGEST) {break}
+            } catch {
+              if ($attempt -eq 5) {throw}
+            }
+            Start-Sleep 7
+          }
+          if ((Get-FileHash Encore.exe).Hash -ne $env:DIGEST) { throw 'Unexpected public download' }
+          for ($i=0; $i -lt 5; $i++){
+            $test=Start-Process .\Encore.exe -ArgumentList '--check-channel' -PassThru -Wait
+            if ($test.ExitCode -eq 0) {break}
+            Write-Host "Waiting for GitHub to report the new version. Channel result $($test.ExitCode)"
+            Start-Sleep 10
+          }
+          if ($test.ExitCode -ne 0) {throw 'Live updater verification failed'}
+          Write-Host "PASS: Single public download and live update feed verified for $env:TAG"
