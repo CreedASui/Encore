@@ -1,0 +1,48 @@
+name: Publish tested Encore Play ZIP
+on:
+  push:
+    branches: [encore-play]
+    paths: ['.github/workflows/package.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publish-encore-windows-v2026.12.31.3
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'CreedASui/Encore'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      GH_REPO: CreedASui/Encore
+      TAG: v2026.12.31.3
+      ASSET: Encore-Play-Windows.zip
+      TEST_RUN: '53085519077'
+      TEST_COMMIT: 'b219e896c0d605d4d9304347884abc9168244359'
+      EXPECTED: '9e54be18fb2cc5599989efb45b52204eecd130508a7b6d66f2f75b8f8eb9d8f9'
+    steps:
+      - name: Check the exact validation run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$TEST_RUN" | jq -e --arg rev "$TEST_COMMIT" \
+            '.conclusion=="success" and .head_sha==$rev and .head_branch=="encore-play" and .path==".github/workflows/verify.yml"' >/dev/null
+          gh api "repos/$GH_REPO/releases/tags/$TAG" | jq -e --arg asset "$ASSET" \
+            '(any(.assets[]; .name=="Encore.exe" and .digest=="sha256:fde940d0a6b437edc5d84ee6133143f7fc947392ac27ccc7b1df86ac8e1bade4")) and (all(.assets[]; .name!=$asset))' >/dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.TEST_RUN }}
+          name: checked-windows-bundle
+      - name: Add only the verified archive and confirm its release digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$EXPECTED  $ASSET" | sha256sum --check -
+          unzip -t "$ASSET"
+          gh release upload "$TAG" "$ASSET" --repo "$GH_REPO"
+          gh api "repos/$GH_REPO/releases/tags/$TAG" | jq -er --arg sha "sha256:$EXPECTED" --arg asset "$ASSET" \
+            '.assets[] | select(.name==$asset and .digest==$sha and .state=="uploaded") | .browser_download_url'
