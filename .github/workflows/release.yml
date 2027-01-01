@@ -16,7 +16,7 @@ concurrency:
   group: encore-windows-release
   cancel-in-progress: false
 env:
-  TEST_RUN: ${{ inputs.run || '53171180447' }}
+  TEST_RUN: ${{ inputs.run || '53172184676' }}
   GH_REPO: CreedASui/Encore
 jobs:
   release:
@@ -72,7 +72,7 @@ jobs:
           size="$(stat -c %s verified/Encore.exe)"
           [[ "$size" -gt 70000000 && "$size" -lt 536870912 ]]
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
-            test "$hash" = '4adf7e70232841551788c11e5ef8e04039d1e5a419a067c3dfcd4760f6668047'
+            test "$hash" = 'f35ddf904010d459e14a856e7d0386db5c9b985d6b7a27bd13cacdc8b757c4e6'
           fi
           message="Encore Windows x64 $TAG $size sha256:$hash"
           tree="$(gh api "repos/$GH_REPO/git/commits/$SOURCE" --jq .tree.sha)"
@@ -80,8 +80,8 @@ jobs:
             gh api "repos/$GH_REPO/git/commits" -X POST --input - > record.json
           commit="$(jq -r .sha record.json)"
           gh api "repos/$GH_REPO/commits/$commit" > proof.json
-          jq '{verification:.commit.verification.verified,reason:.commit.verification.reason,actor:.committer.login,sha:.sha}' proof.json
-          jq -e --arg msg "$message" '.commit.message==$msg and .commit.verification.verified==true and .commit.verification.reason=="valid" and .committer.login=="github-actions[bot]" and .committer.id==41898282' proof.json >/dev/null
+          jq '{verification:.commit.verification.verified,reason:.commit.verification.reason,actor:.author.login,signer:.committer.login,sha:.sha}' proof.json
+          jq -e --arg msg "$message" '.commit.message==$msg and .commit.verification.verified==true and .commit.verification.reason=="valid" and .author.login=="github-actions[bot]" and .author.id==41898282 and .committer.login=="web-flow" and .committer.id==19864447' proof.json >/dev/null
           gh api "repos/$GH_REPO/git/refs" -X POST -f ref="refs/tags/$TAG" -f sha="$commit" --silent
           {
             echo "**[Download Encore.exe](https://github.com/$GH_REPO/releases/download/$TAG/Encore.exe)** for 64-bit Windows."
