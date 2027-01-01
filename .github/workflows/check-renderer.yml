@@ -22,16 +22,24 @@ jobs:
           # Keep only small text segments of browser code for review, omitting media.
           html=re.sub(r'[A-Za-z0-9+/=_-]{300,}', 'REMOVED', html)
           parts=[]
-          for tag,code in re.findall(r'<(script|style)\b[^>]*>([\s\S]*?)</\1>',html,re.I):
-              if len(code)>1500000: continue
+          for tag,code in re.findall(r'<(script)\b[^>]*>([\s\S]*?)</\1>',html,re.I):
+              parts.append('SCRIPT SIZE '+str(len(code))+' '+repr(code[:170])+' ... '+repr(code[-170:]))
+              # Match isolated snippets even when bundles are long
               for line in code.splitlines():
-                  if len(line)<4000 and re.search(r'color|colo[u]?rs|lane|palette|glow|note|hitfx|particle|fret|sustain|function (draw|render)|#[a-f0-9]{6}',line,re.I):
+                  if len(line)<10000 and re.search(r'lane|palette|fret|sustain|function (draw|render)|#[a-f0-9]{6}|noteColor|glow',line,re.I):
                       parts.append(line)
-          pathlib.Path('board.txt').write_text('\n'.join(parts)[:400000])
-          print('Board source lines:',len(parts))
+                  elif len(line)>=10000:
+                      for m in list(re.finditer(r'lanes?|palette|fret|sustain|function (draw|render)|noteColor',line,re.I))[:20]:
+                          parts.append(line[max(0,m.start()-100):m.end()+100])
+          parts.append('TAIL '+html[-1500:])
+          pathlib.Path('board.txt').write_text('\n'.join(parts)[:500000])
           PY
+          gh release download v2026.12.31.3 -R "$GITHUB_REPOSITORY" -p Encore.exe
+          echo 'fde940d0a6b437edc5d84ee6133143f7fc947392ac27ccc7b1df86ac8e1bade4  Encore.exe' | sha256sum -c -
+          strings -e l Encore.exe | head -n 180 | cut -c 1-150 | grep -Ei 'Encore|html|app=|http|browser|cache|\.gz|\.tmp|manifest|chrome|edge|.exe|.zip|--|player' > launch.txt || true
+          strings Encore.exe | head -n 8000 | grep -Ei 'encore|html|ProcessStart|Browser|AppData|manifest|GetTemp|Directory|\.gz|OpenGame|GetLocation|Create|GetFolder|UseShell|WriteAll|\.exe' | cut -c 1-100 | head -n 100 >> launch.txt || true
       - uses: actions/upload-artifact@v4
         with:
           name: board
-          path: board.txt
+          path: '*.txt'
           retention-days: 1
