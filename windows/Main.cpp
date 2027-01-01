@@ -16,7 +16,7 @@
 namespace {
 using std::wstring;
 namespace fs = std::filesystem;
-bool offline=false, restart=false, checked=false;
+bool offline=false, restart=false, checked=false, resuming=false;
 wstring stageFile() {
     PWSTR dir=nullptr;
     if(FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,KF_FLAG_CREATE,nullptr,&dir)))
@@ -97,7 +97,12 @@ bool StartConcert(){
         ConcertStage(L"Preparing the concert");
         auto file=prepare();
         ConcertStage(L"Opening the concert hall");
-        if(browser(file))return true;
+        if(browser(file)){
+            // Keep the previous build until the new stage has passed its
+            // content check and Windows accepted the browser launch.
+            if(resuming){Encore::FinishRestart();resuming=false;}
+            return true;
+        }
         MessageBoxW(nullptr,L"Install Google Chrome or Microsoft Edge to open the game.",L"Encore",MB_ICONINFORMATION);
     }catch(const std::exception& e){MessageBoxA(nullptr,e.what(),"Encore",MB_ICONERROR);}
     return false;
@@ -119,8 +124,7 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int){
             return receipt?0:13;
         }
         if(!wcsncmp(args,L"--resume-update ",16)) {
-            if(!Encore::FinishRestart())return 14;
-            offline=true;
+            offline=resuming=true;
         } else if(!wcscmp(args,L"--offline"))offline=true;
         int code=RunConcert();
         if(restart&&!Encore::Relaunch()){

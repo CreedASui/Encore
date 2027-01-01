@@ -41,6 +41,12 @@ try{
     Run-Test 3
     'PASS: Unverified, older, modified and incomplete downloads left the existing game intact'
     Copy-Item Encore.exe $file -Force
+    $block=Join-Path $dir 'block-rename.test'
+    Set-Content $block -Value 'Simulate Windows denying the second rename'
+    Run-Test 3
+    if (@(Get-ChildItem $dir -Filter '*.tmp').Count){throw 'Failed swap left temporary files'}
+    Remove-Item $block
+    'PASS: Denied final rename restored the previous executable and allowed a retry'
     Run-Test 0
     if ((Get-FileHash $exe).Hash -ne $sha){throw 'Executable replacement failed'}
     $prior=[IO.File]::ReadAllText((Join-Path $dir 'before.txt'))
@@ -48,7 +54,7 @@ try{
     $previous=$testHash.ToLowerInvariant()
     $proc=Start-Process -FilePath $exe -ArgumentList "--resume-update $previous" -PassThru -WorkingDirectory $dir
     try {
-        for ($i=0; $i -lt 60 -and (Test-Path $prior); $i++) {Start-Sleep -Milliseconds 150}
+        for ($i=0; $i -lt 180 -and (Test-Path $prior); $i++) {Start-Sleep -Milliseconds 150}
         if ($proc.HasExited){throw "Updated program quit with $($proc.ExitCode)"}
     }finally{
         if (!$proc.HasExited){$proc.Kill($true);[void]$proc.WaitForExit(4000)}

@@ -178,6 +178,7 @@ static void install(Release const& r,Download download){
     if(GetFileAttributesW(exe.c_str())&FILE_ATTRIBUTE_REPARSE_POINT)throw runtime_error("Unexpected link");
     wchar_t name[MAX_PATH+1]={};
     require(GetTempFileNameW(parent.c_str(),L"enc",0,name)!=0);
+    bool keepStaged=false;
     try{
         {
             Handle file(CreateFileW(name,GENERIC_WRITE,0,nullptr,TRUNCATE_EXISTING,
@@ -197,13 +198,31 @@ static void install(Release const& r,Download download){
         verifyBuild(name,r);
         oldHash=widen(HashFile(exe));
         auto backup=backupName(exe,oldHash);
+        bool blocked=false;
+#ifdef ENCORE_UPDATE_TEST
+        blocked=fs::exists(parent/L"block-rename.test");
+#endif
         // A previous interrupted attempt must never be overwritten.
         require(MoveFileExW(exe.c_str(),backup.c_str(),MOVEFILE_WRITE_THROUGH)!=FALSE);
-        if(!MoveFileExW(name,exe.c_str(),MOVEFILE_WRITE_THROUGH)){
-            MoveFileExW(backup.c_str(),exe.c_str(),MOVEFILE_WRITE_THROUGH);
+        if(blocked || !MoveFileExW(name,exe.c_str(),MOVEFILE_WRITE_THROUGH)){
+            // Never overwrite another file if something else has occupied this path.
+            // Scanner locks can be temporary. Give the old file a chance to return.
+            bool restored=false;
+            for(int i=0;i<32;++i){
+                if(MoveFileExW(backup.c_str(),exe.c_str(),MOVEFILE_WRITE_THROUGH)){
+                    restored=true;break;
+                }
+                Sleep(100);
+            }
+            if(!restored){
+                keepStaged=true;
+                const auto note=L"Windows could not finish updating Encore. Your previous game is saved here:\n\n"+backup+
+                    L"\n\nIf Encore.exe is missing, close the game and rename that file to Encore.exe.";
+                MessageBoxW(nullptr,note.c_str(),L"Encore",MB_ICONWARNING);
+            }
             throw runtime_error("Update could not be moved");
         }
-    }catch(...){DeleteFileW(name);throw;}
+    }catch(...){if(!keepStaged)DeleteFileW(name);throw;}
 }
 static void cleanup(const wstring& hash){
     auto file=backupName(ProgramPath(),hash);
