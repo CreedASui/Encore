@@ -1,4 +1,4 @@
-name: Check Encore board renderer
+name: Verify Encore launcher interface and board
 on:
   push:
     branches: [encore-play]
@@ -7,39 +7,40 @@ permissions:
   contents: read
 jobs:
   inspect:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: windows-latest
+    timeout-minutes: 6
     steps:
-      - name: Inspect rendering code in the current game release
+      - name: Check the Windows app entry points
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2026.12.31.3 -R "$env:GITHUB_REPOSITORY" -p Encore.exe
+          if ((Get-FileHash Encore.exe).Hash -ne 'fde940d0a6b437edc5d84ee6133143f7fc947392ac27ccc7b1df86ac8e1bade4') { throw 'wrong release' }
+          $a=[System.Reflection.Assembly]::ReflectionOnlyLoadFrom((Resolve-Path Encore.exe).Path)
+          $a.GetManifestResourceNames()
+          $a.EntryPoint.DeclaringType.FullName
+          foreach ($type in $a.GetTypes()) {
+            $type.FullName
+            foreach($m in $type.GetMethods([System.Reflection.BindingFlags]'DeclaredOnly,NonPublic,Public,Static,Instance')) {
+              $m.ToString()
+            }
+          }
+      - name: Read the relevant renderer functions
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download v2026.12.31.3 -R "$GITHUB_REPOSITORY" -p Encore.html.gz
-          echo 'b1ba8e5a0deafd73dcc6f9e650c2640d7b7d330724c5a0830fe4fcdcb38cd53f  Encore.html.gz' | sha256sum -c -
-          python3 - <<'PY'
-          import gzip, re, pathlib
+          python - <<'PY'
+          import gzip,re,pathlib
           html=gzip.open('Encore.html.gz','rt',encoding='utf-8-sig').read()
-          # Keep only small text segments of browser code for review, omitting media.
-          html=re.sub(r'[A-Za-z0-9+/=_-]{300,}', 'REMOVED', html)
-          parts=[]
-          for tag,code in re.findall(r'<(script)\b[^>]*>([\s\S]*?)</\1>',html,re.I):
-              parts.append('SCRIPT SIZE '+str(len(code))+' '+repr(code[:170])+' ... '+repr(code[-170:]))
-              # Match isolated snippets even when bundles are long
-              for line in code.splitlines():
-                  if len(line)<10000 and re.search(r'lane|palette|fret|sustain|function (draw|render)|#[a-f0-9]{6}|noteColor|glow',line,re.I):
-                      parts.append(line)
-                  elif len(line)>=10000:
-                      for m in list(re.finditer(r'lanes?|palette|fret|sustain|function (draw|render)|noteColor',line,re.I))[:20]:
-                          parts.append(line[max(0,m.start()-100):m.end()+100])
-          parts.append('TAIL '+html[-1500:])
-          pathlib.Path('board.txt').write_text('\n'.join(parts)[:500000])
+          text=html[html.index('const hues='):]
+          info=[l for l in text.splitlines() if len(l)<1800 and re.search('color|hue|gem|shade|shimmer|flare|storage|localStorage|cfg.five|cfg=|five:|cfg\\[|=col|col=|#56e5da|#ffbd5a|#fe8cb1|#a99aff|#75c5ff|#[0-9a-fA-F]{6}.*#',l,re.I)]
+          pathlib.Path('board.txt').write_text('\n'.join(info),encoding='utf-8')
           PY
-          gh release download v2026.12.31.3 -R "$GITHUB_REPOSITORY" -p Encore.exe
-          echo 'fde940d0a6b437edc5d84ee6133143f7fc947392ac27ccc7b1df86ac8e1bade4  Encore.exe' | sha256sum -c -
-          strings -e l Encore.exe | head -n 180 | cut -c 1-150 | grep -Ei 'Encore|html|app=|http|browser|cache|\.gz|\.tmp|manifest|chrome|edge|.exe|.zip|--|player' > launch.txt || true
-          strings Encore.exe | head -n 8000 | grep -Ei 'encore|html|ProcessStart|Browser|AppData|manifest|GetTemp|Directory|\.gz|OpenGame|GetLocation|Create|GetFolder|UseShell|WriteAll|\.exe' | cut -c 1-100 | head -n 100 >> launch.txt || true
       - uses: actions/upload-artifact@v4
         with:
           name: board
-          path: '*.txt'
+          path: board.txt
           retention-days: 1
