@@ -1,0 +1,46 @@
+name: Encore Windows concert checks
+on:
+  push:
+    branches: [encore-play]
+    paths: ['windows/**','.github/workflows/verify.yml']
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the untouched game release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd windows
+          gh release download v2026.12.31.3 -R "$env:GITHUB_REPOSITORY" -p Encore.exe
+          if ((Get-FileHash Encore.exe).Hash -ne 'fde940d0a6b437edc5d84ee6133143f7fc947392ac27ccc7b1df86ac8e1bade4') { throw 'wrong release' }
+      - name: Compile and exercise the launcher and original update path
+        shell: powershell
+        run: |
+          cd windows
+          ./compile.ps1
+          $p=Start-Process .\Encore-Play.exe -ArgumentList '--check-package' -PassThru -Wait
+          if (Test-Path check-error.txt) { Get-Content check-error.txt }
+          if ($p.ExitCode -ne 0 -or !(Test-Path checked.txt)) {throw "Launcher check failed $($p.ExitCode)"}
+          Write-Output "Verified the installed game and themed copy"
+      - name: Inspect menu and both board layouts in Chrome
+        shell: powershell
+        run: |
+          cd windows
+          npm install --no-fund --no-audit --no-save --ignore-scripts playwright@1.56.1
+          node test-board.cjs (Get-Content checked.txt -Raw) menu.png
+          if ($LASTEXITCODE -ne 0) {throw 'Board test failed'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-checks
+          path: windows/*.png
+          retention-days: 1
+          if-no-files-found: ignore
